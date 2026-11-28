@@ -53,6 +53,12 @@ has no default in `zarf.yaml`, so it must be supplied via `--set VERSION=` on an
 - Chart versions and pinned images both live in `zarf.yaml`. If you bump a chart
   `version`, update the matching image tags in the same component's `images:` list
   (Zarf mirrors those images — they aren't auto-derived from the chart).
+- Renovate (`.github/renovate.json5`) bumps charts, images, and the CI Zarf version via
+  regex managers on `zarf.yaml`/workflows (no native Zarf manager exists). Chart + images
+  are grouped per service and use `fix(deps):` commits so semantic-release publishes.
+  The `quay.io/frrouting/frr` image is **excluded** — its tag must match the MetalLB
+  chart's default, so bump it by hand with the chart. If you change the `zarf.yaml`
+  layout of `charts:`/`images:` entries, check the regexes still match.
 - Each component has an `onDeploy.after` `wait` on a specific deployment
   (`metallb-controller`, `cert-manager-webhook`). Keep these in sync if you rename or
   restructure.

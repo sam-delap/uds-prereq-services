@@ -1,0 +1,89 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["config:recommended", ":semanticCommits"],
+
+  // Renovate has no native Zarf manager, so zarf.yaml is parsed with regex managers.
+  customManagers: [
+    {
+      // components[].charts[]: name / namespace / url / version
+      customType: "regex",
+      description: "Helm chart versions in zarf.yaml",
+      managerFilePatterns: ["/(^|/)zarf\\.yaml$/"],
+      matchStrings: [
+        "- name: (?<depName>\\S+)\\n(?:\\s+(?:namespace|releaseName): \\S+\\n)*\\s+url: (?<registryUrl>https?://\\S+)\\n(?:\\s+releaseName: \\S+\\n)?\\s+version: (?<currentValue>\\S+)",
+      ],
+      datasourceTemplate: "helm",
+    },
+    {
+      // components[].images[]: "- registry/repo/name:tag"
+      customType: "regex",
+      description: "Container images listed in zarf.yaml",
+      managerFilePatterns: ["/(^|/)zarf\\.yaml$/"],
+      matchStrings: [
+        "^\\s+- (?<depName>[a-z0-9.-]+(?::\\d+)?/[a-z0-9._/-]+):(?<currentValue>v?\\d[\\w.-]*)[ \\t]*$",
+      ],
+      datasourceTemplate: "docker",
+    },
+    {
+      // The Zarf CLI version pinned in the CI workflows
+      customType: "regex",
+      description: "Zarf CLI version in GitHub workflows",
+      managerFilePatterns: ["/^\\.github/workflows/.+\\.ya?ml$/"],
+      matchStrings: [
+        "uses: zarf-dev/setup-zarf@\\S+\\n\\s+with:\\n\\s+version: (?<currentValue>v\\d\\S*)",
+      ],
+      depNameTemplate: "zarf-dev/zarf",
+      datasourceTemplate: "github-releases",
+    },
+  ],
+
+  packageRules: [
+    {
+      // Content changes to the published package must trigger a semantic-release patch.
+      description: "Chart/image bumps ship in the package: use fix(deps) so semantic-release cuts a release",
+      matchManagers: ["custom.regex"],
+      matchFileNames: ["zarf.yaml"],
+      semanticCommitType: "fix",
+      semanticCommitScope: "deps",
+    },
+    {
+      // Chart and image versions must move together (Zarf mirrors images; they are not derived from the chart).
+      description: "MetalLB chart + controller/speaker images",
+      matchManagers: ["custom.regex"],
+      matchFileNames: ["zarf.yaml"],
+      matchPackageNames: ["metallb", "quay.io/metallb/*"],
+      groupName: "metallb",
+      prBodyNotes: [
+        "Verify the `images:` list still matches the chart: `zarf dev find-images . --set VERSION=0.0.0-dev` (the pinned `quay.io/frrouting/frr` tag is managed by hand, see below).",
+      ],
+    },
+    {
+      description: "cert-manager chart + controller/webhook/cainjector/startupapicheck images",
+      matchManagers: ["custom.regex"],
+      matchFileNames: ["zarf.yaml"],
+      matchPackageNames: ["cert-manager", "quay.io/jetstack/*"],
+      groupName: "cert-manager",
+      prBodyNotes: [
+        "Verify the `images:` list still matches the chart: `zarf dev find-images . --set VERSION=0.0.0-dev`.",
+      ],
+    },
+    {
+      // The FRR version is dictated by the MetalLB chart, so it must be bumped manually alongside it.
+      description: "FRR image tracks the MetalLB chart's default, not the latest FRR",
+      matchPackageNames: ["quay.io/frrouting/frr"],
+      enabled: false,
+    },
+    {
+      description: "Zarf CLI used in CI",
+      matchPackageNames: ["zarf-dev/zarf"],
+      semanticCommitType: "ci",
+      semanticCommitScope: "deps",
+    },
+    {
+      description: "GitHub Actions",
+      matchManagers: ["github-actions"],
+      semanticCommitType: "ci",
+      semanticCommitScope: "deps",
+    },
+  ],
+}
