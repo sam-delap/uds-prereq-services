@@ -23,7 +23,7 @@ jobs:
       - name: Install Zarf
         uses: zarf-dev/setup-zarf@main
         with:
-          version: v0.89.0
+          version: v1.1.0
 
       - name: Log in to GitHub Container Registry
         run: zarf tools registry login ghcr.io -u ${{ github.actor }} -p ${{ secrets.GITHUB_TOKEN }}
